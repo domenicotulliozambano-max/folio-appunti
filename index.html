@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Folio — Appunti, Articoli &amp; Richiamo Rapido</title>
+  <meta name="description" content="App per appunti, documenti e articoli incollati catalogati per data in cartelle e sotto-cartelle colorate con rintraccio e richiamo istantaneo." />
+
+  <!-- PWA & Mobile Home Screen Metadata -->
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Folio" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#153147" />
+
+  <link rel="stylesheet" href="styles.css" />
+  <script>
+    // Apply saved or system theme before first paint to prevent flash
+    (function () {
+      const saved = localStorage.getItem('folio_theme');
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      if (saved === 'dark' || (!saved && prefersDark)) {
+        document.documentElement.classList.add('dark');
+      }
+    })();
+  </script>
+</head>
+<body>
+  <div id="app-shell" class="app-shell">
+
+    <!-- MOBILE TOP BAR -->
+    <header class="mobile-header">
+      <div class="mobile-header-left">
+        <button id="mobile-menu-btn" type="button" aria-label="Apri cartelle" class="btn btn-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <button type="button" onclick="openIconModal()" class="brand-btn">
+          <img src="icons/icon-192.png" alt="Icona Folio" class="brand-icon-img" />
+          <div class="min-w-0">
+            <div class="brand-title truncate">Folio</div>
+            <div class="brand-subtitle truncate">Archivio &amp; Richiamo</div>
+          </div>
+        </button>
+      </div>
+      <div class="mobile-header-right">
+        <button type="button" onclick="openRecallModal()" aria-label="Rintraccia e richiama" class="btn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <span>Cerca</span>
+        </button>
+        <button type="button" onclick="openPasteModal()" class="btn btn-primary">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>Incolla</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- MOBILE PWA INSTALL BANNER (hidden automatically once installed) -->
+    <div id="install-banner" class="install-banner hidden">
+      <div class="install-banner-left">
+        <img src="icons/icon-192.png" alt="" style="width:28px;height:28px;border-radius:7px;flex-shrink:0;" />
+        <div class="min-w-0">
+          <strong style="display:block;line-height:1.2;">Installa Folio sulla Home</strong>
+          <span style="color:var(--muted-foreground);">Usa l'app a schermo intero anche offline</span>
+        </div>
+      </div>
+      <div class="install-banner-actions">
+        <button id="btn-trigger-install" type="button" onclick="handleInstallClick()" class="btn btn-primary">Installa</button>
+        <button type="button" onclick="dismissInstallBanner()" aria-label="Chiudi" class="btn btn-ghost btn-icon">✕</button>
+      </div>
+    </div>
+
+    <!-- MOBILE SIDEBAR OVERLAY -->
+    <div id="mobile-drawer-overlay" class="drawer-overlay hidden" onclick="closeMobileSidebar()"></div>
+
+    <!-- LEFT SIDEBAR -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-header">
+        <button type="button" onclick="openIconModal()" title="Icona App e Installazione" class="brand-btn">
+          <img src="icons/icon-192.png" alt="Icona Folio" class="brand-icon-img brand-icon-lg" />
+          <div class="min-w-0">
+            <h1 class="brand-title">Folio</h1>
+            <p class="brand-subtitle truncate">Appunti, Articoli &amp; Richiamo</p>
+          </div>
+        </button>
+        <div style="display:flex;align-items:center;gap:4px;">
+          <button id="theme-toggle-btn" type="button" onclick="toggleTheme()" title="Cambia tema chiaro/scuro" class="btn btn-ghost btn-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+          </button>
+          <button type="button" onclick="closeMobileSidebar()" aria-label="Chiudi menu" class="btn btn-ghost btn-icon mobile-only">✕</button>
+        </div>
+      </div>
+
+      <div class="sidebar-actions">
+        <div class="sidebar-actions-grid">
+          <button id="btn-new-note" type="button" onclick="createNewNote()" class="btn btn-primary">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>Nuovo</span>
+          </button>
+          <button id="btn-smart-paste" type="button" onclick="openPasteModal()" class="btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
+            <span>Incolla Doc</span>
+          </button>
+        </div>
+        <button id="btn-open-recall" type="button" onclick="openRecallModal()" class="recall-trigger">
+          <span style="display:flex;align-items:center;gap:7px;min-width:0;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <span class="truncate">Rintraccia &amp; Richiama...</span>
+          </span>
+          <span class="kbd-badge">⌘K</span>
+        </button>
+      </div>
+
+      <div class="sidebar-scroll">
+        <nav aria-label="Viste principali" id="smart-views-nav" style="display:flex;flex-direction:column;gap:2px;"></nav>
+
+        <div>
+          <div class="nav-section-head">
+            <span>Argomenti &amp; Cartelle</span>
+            <button type="button" onclick="openFolderModal(null, null)" style="color:var(--primary);font-weight:700;font-size:12px;">+ Cartella</button>
+          </div>
+          <div id="folder-tree" style="display:flex;flex-direction:column;gap:2px;"></div>
+        </div>
+
+        <div>
+          <div class="nav-section-head">
+            <span>Archivio per Mese</span>
+          </div>
+          <div id="month-archive-nav" style="display:flex;flex-direction:column;gap:2px;"></div>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <button type="button" onclick="exportArchiveJSON()" title="Esporta backup JSON" class="btn btn-ghost" style="flex:1;font-size:12px;">Esporta</button>
+        <label title="Importa backup JSON" class="btn btn-ghost" style="flex:1;font-size:12px;cursor:pointer;">
+          Importa
+          <input id="import-json-input" type="file" accept=".json,application/json" class="hidden" onchange="importArchiveJSON(event)" />
+        </label>
+        <button type="button" onclick="openInstallHelpModal()" title="Installa su smartphone" class="btn btn-ghost btn-icon">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+        </button>
+      </div>
+    </aside>
+
+    <!-- MIDDLE COLUMN: CHRONOLOGICAL CATALOG -->
+    <section id="list-pane" class="list-pane">
+      <div class="list-header">
+        <div class="list-header-top">
+          <div class="list-title-wrap">
+            <span id="active-view-dot" class="color-dot hidden"></span>
+            <h2 id="active-view-title" class="list-title truncate">Tutti gli Appunti</h2>
+            <span id="active-view-count" class="count-pill tabular">0</span>
+          </div>
+          <button type="button" onclick="toggleFilterPanel()" class="btn">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+            <span>Filtri</span>
+            <span id="active-filter-indicator" class="color-dot hidden" style="width:7px;height:7px;background:var(--primary);"></span>
+          </button>
+        </div>
+
+        <div class="search-wrap">
+          <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input id="quick-search-input" type="search" placeholder="Filtra per testo, @REF, #tag, data..." oninput="onQuickSearch(this.value)" class="input search-input" />
+          <button id="clear-search-btn" type="button" onclick="clearQuickSearch()" aria-label="Pulisci ricerca" class="search-clear-btn hidden">✕</button>
+        </div>
+
+        <div id="filter-panel" class="filter-panel hidden">
+          <div class="grid-2">
+            <div>
+              <label class="field-label">Raggruppa</label>
+              <select id="group-by-select" onchange="setGroupBy(this.value)" class="select">
+                <option value="date">Per data inserimento</option>
+                <option value="folder">Per cartella / argomento</option>
+                <option value="none">Elenco continuo</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label">Ordina</label>
+              <select id="sort-by-select" onchange="setSortBy(this.value)" class="select">
+                <option value="newest">Più recenti</option>
+                <option value="oldest">Meno recenti</option>
+                <option value="updated">Ultima modifica</option>
+                <option value="title">Titolo A–Z</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div>
+              <label class="field-label">Tipo</label>
+              <select id="type-filter-select" onchange="setTypeFilter(this.value)" class="select">
+                <option value="all">Tutti i tipi</option>
+                <option value="appunto">Appunti</option>
+                <option value="articolo">Articoli</option>
+                <option value="documento">Documenti</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label">Periodo</label>
+              <select id="date-preset-select" onchange="setDatePreset(this.value)" class="select">
+                <option value="all">Qualsiasi data</option>
+                <option value="today">Oggi</option>
+                <option value="7d">Ultimi 7 giorni</option>
+                <option value="30d">Ultimi 30 giorni</option>
+                <option value="custom">Intervallo date</option>
+              </select>
+            </div>
+          </div>
+          <div id="custom-date-range" class="grid-2 hidden">
+            <div>
+              <label class="field-label">Dal</label>
+              <input id="date-from-input" type="date" onchange="setCustomDateRange()" class="input" />
+            </div>
+            <div>
+              <label class="field-label">Al</label>
+              <input id="date-to-input" type="date" onchange="setCustomDateRange()" class="input" />
+            </div>
+          </div>
+          <div style="text-align:right;">
+            <button type="button" onclick="resetAllFilters()" style="color:var(--primary);font-size:12px;font-weight:600;">Ripristina filtri</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="subfolder-pills-bar" class="subfolder-strip hidden"></div>
+      <div id="notes-list-container" class="notes-list"></div>
+    </section>
+
+    <!-- RIGHT COLUMN: READER / EDITOR & RECALL STUDIO -->
+    <main id="detail-pane" class="detail-pane mobile-hidden">
+      <div id="empty-detail-state" class="empty-state hidden">
+        <img src="icons/icon-192.png" alt="Folio" style="width:68px;height:68px;border-radius:18px;box-shadow:var(--shadow-md);" />
+        <h3 style="margin:6px 0 0;font-size:16px;">Nessun elemento selezionato</h3>
+        <p style="margin:0;font-size:13px;color:var(--muted-foreground);max-width:340px;">
+          Scegli un appunto dall'elenco cronologico, incolla un articolo o usa <strong>Rintraccia &amp; Richiama</strong>.
+        </p>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <button type="button" onclick="createNewNote()" class="btn btn-primary">Nuovo Appunto</button>
+          <button type="button" onclick="openPasteModal()" class="btn">Incolla Articolo / Doc</button>
+        </div>
+      </div>
+
+      <div id="active-note-workspace" style="display:flex;flex-direction:column;flex:1;min-height:0;">
+        <div class="detail-toolbar">
+          <div class="detail-toolbar-group">
+            <button type="button" onclick="showMobileList()" class="btn mobile-only">← Elenco</button>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span id="detail-folder-dot" class="color-dot"></span>
+              <select id="detail-folder-select" onchange="updateNoteFolder(this.value)" aria-label="Cartella" class="select" style="width:auto;max-width:210px;padding:6px 8px;font-size:12px;"></select>
+            </div>
+            <select id="detail-type-select" onchange="updateNoteType(this.value)" aria-label="Tipo" class="select" style="width:auto;padding:6px 8px;font-size:12px;">
+              <option value="appunto">Appunto</option>
+              <option value="articolo">Articolo</option>
+              <option value="documento">Documento</option>
+            </select>
+          </div>
+
+          <div class="detail-toolbar-group">
+            <div class="segmented">
+              <button id="mode-read-btn" type="button" onclick="setEditorMode('read')">Lettura</button>
+              <button id="mode-edit-btn" type="button" onclick="setEditorMode('edit')">Modifica</button>
+            </div>
+            <button id="btn-pin-note" type="button" onclick="togglePinCurrentNote()" title="Fissa in evidenza" class="btn btn-icon">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            </button>
+            <button type="button" onclick="toggleRecallBar()" title="Imposta data o alias di richiamo" class="btn">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+              <span>Richiamo</span>
+            </button>
+            <button type="button" onclick="copyCurrentNoteMarkdown()" title="Copia testo" class="btn btn-icon">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </button>
+            <button type="button" onclick="downloadCurrentNoteMd()" title="Scarica Markdown" class="btn btn-icon">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            </button>
+            <button type="button" onclick="openDeleteNoteConfirm()" title="Elimina" class="btn btn-icon" style="color:var(--error);">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- RECALL CONFIG BAR -->
+        <div id="recall-config-bar" class="recall-bar hidden">
+          <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:700;">
+            <span>Impostazioni di Rintraccio &amp; Richiamo</span>
+            <button type="button" onclick="toggleRecallBar(false)" style="color:var(--muted-foreground);">Chiudi</button>
+          </div>
+          <div class="grid-2" style="gap:12px;">
+            <div>
+              <label class="field-label">Promemoria di richiamo</label>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                <input id="recall-date-input" type="date" onchange="updateRecallDate(this.value)" class="input" style="width:auto;padding:5px 8px;font-size:12px;" />
+                <button type="button" onclick="setRecallPreset(0)" class="btn">Oggi</button>
+                <button type="button" onclick="setRecallPreset(1)" class="btn">Domani</button>
+                <button type="button" onclick="setRecallPreset(7)" class="btn">+7g</button>
+                <button type="button" onclick="updateRecallDate('')" class="btn btn-ghost" style="color:var(--error);">Rimuovi</button>
+              </div>
+            </div>
+            <div>
+              <label class="field-label">Alias di richiamo rapido (@parola)</label>
+              <div style="display:flex;gap:6px;">
+                <input id="recall-alias-input" type="text" placeholder="es. contratto-affitto" oninput="updateRecallAlias(this.value)" class="input mono" style="padding:5px 9px;font-size:12px;" />
+                <button type="button" onclick="copyRecallCode()" class="btn">Copia</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- IN-DOC FIND BAR -->
+        <div id="in-doc-find-bar" class="find-bar hidden">
+          <input id="in-doc-find-input" type="text" placeholder="Cerca nel testo del documento..." oninput="updateInDocFind(this.value)" style="flex:1;background:transparent;border:none;outline:none;font-size:13px;" />
+          <span id="in-doc-match-count" class="tabular" style="color:var(--muted-foreground);"></span>
+          <div style="display:flex;gap:4px;">
+            <button type="button" onclick="stepInDocMatch(-1)" class="btn" style="padding:3px 8px;">↑</button>
+            <button type="button" onclick="stepInDocMatch(1)" class="btn" style="padding:3px 8px;">↓</button>
+            <button type="button" onclick="closeInDocFind()" class="btn btn-ghost" style="padding:3px 7px;">✕</button>
+          </div>
+        </div>
+
+        <!-- MAIN SCROLL CONTENT -->
+        <div class="detail-scroll">
+          <div class="detail-inner">
+            <div class="meta-row">
+              <span id="meta-folder-badge" class="topic-pill"></span>
+              <span id="meta-ref-badge" onclick="copyRecallCode()" class="ref-chip" title="Clicca per copiare il codice di richiamo"></span>
+              <span id="meta-created-date"></span>
+              <span id="meta-recall-pill" class="status-pill hidden" onclick="toggleRecallBar(true)" style="cursor:pointer;"></span>
+              <span id="save-status-indicator" style="margin-left:auto;color:var(--success);font-weight:600;opacity:0;transition:opacity 180ms;">Salvato</span>
+            </div>
+
+            <input id="note-title-input" type="text" placeholder="Titolo dell'appunto o dell'articolo..." oninput="onEditNoteField('title', this.value)" class="title-input" />
+
+            <div class="source-tags-row">
+              <div class="source-input-wrap" style="flex:1;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--muted-foreground)" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                <input id="note-source-input" type="url" placeholder="URL o fonte articolo (opzionale)..." oninput="onEditNoteField('sourceUrl', this.value)" class="source-input" />
+                <a id="note-source-link" href="#" target="_blank" rel="noopener noreferrer" class="btn hidden" style="padding:3px 8px;color:var(--link);text-decoration:none;">Apri ↗</a>
+              </div>
+              <div id="note-tags-container" class="tags-wrap"></div>
+            </div>
+
+            <!-- EDIT TOOLBAR -->
+            <div id="editor-format-toolbar" class="format-toolbar hidden">
+              <div class="format-toolbar-btns">
+                <button type="button" onclick="insertFormatting('## ', '')" class="fmt-btn">H2</button>
+                <button type="button" onclick="insertFormatting('### ', '')" class="fmt-btn">H3</button>
+                <button type="button" onclick="insertFormatting('**', '**')" class="fmt-btn">B</button>
+                <button type="button" onclick="insertFormatting('*', '*')" class="fmt-btn"><em>I</em></button>
+                <button type="button" onclick="insertFormatting('==', '==')" class="fmt-btn">Evidenzia</button>
+                <button type="button" onclick="insertFormatting('- ', '')" class="fmt-btn">• Elenco</button>
+                <button type="button" onclick="insertFormatting('> ', '')" class="fmt-btn">“ Citazione</button>
+              </div>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <button type="button" onclick="openInDocFind()" class="fmt-btn" style="color:var(--muted-foreground);">Trova</button>
+                <label class="fmt-btn" style="color:var(--primary);cursor:pointer;">
+                  + File
+                  <input type="file" accept=".txt,.md,.markdown,.html" class="hidden" onchange="appendFileIntoCurrentNote(event)" />
+                </label>
+              </div>
+            </div>
+
+            <!-- READER STATS STRIP -->
+            <div id="reader-utility-strip" style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--muted-foreground);">
+              <div id="reading-stats" class="tabular" style="display:flex;gap:8px;"></div>
+              <button type="button" onclick="openInDocFind()" class="btn">Cerca nel testo</button>
+            </div>
+
+            <textarea id="note-content-editor" rows="16" placeholder="Scrivi qui oppure incolla un articolo o un documento..." oninput="onEditNoteField('content', this.value)" class="editor-textarea hidden"></textarea>
+            <article id="note-content-reader" class="folio-prose"></article>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- MODAL 1: RINTRACCIO & RICHIAMO (⌘K) -->
+  <div id="recall-modal" class="modal-backdrop align-top hidden" onclick="if(event.target===this) closeRecallModal()">
+    <div class="modal-card wide">
+      <div class="modal-head" style="gap:10px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="recall-search-input" type="search" placeholder="Rintraccia per parola, @REF-001, #tag, cartella o mese..." oninput="renderRecallResults()" onkeydown="handleRecallKeydown(event)" style="flex:1;background:transparent;border:none;outline:none;font-size:15px;" />
+        <button id="save-query-btn" type="button" onclick="saveCurrentRecallQuery()" class="btn hidden" style="color:var(--primary);">Salva</button>
+        <button type="button" onclick="closeRecallModal()" class="btn">Chiudi</button>
+      </div>
+      <div id="recall-facets-bar" class="recall-facets"></div>
+      <div id="saved-searches-bar" class="recall-facets hidden" style="background:var(--sidebar);"></div>
+      <div id="recall-results-list" class="modal-body" style="gap:8px;padding:10px 12px;"></div>
+      <div class="modal-foot" style="justify-content:space-between;font-size:12px;color:var(--muted-foreground);">
+        <span>Tocca un risultato per saltare subito al passaggio evidenziato</span>
+        <span id="recall-results-summary" class="tabular"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: SMART PASTE -->
+  <div id="paste-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closePasteModal()">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3 class="modal-title">Incolla Articolo o Documento</h3>
+          <span style="font-size:12px;color:var(--muted-foreground);">Catalogato automaticamente nella data odierna</span>
+        </div>
+        <button type="button" onclick="closePasteModal()" class="btn btn-ghost btn-icon">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px;border-radius:10px;background:var(--background);border:1px dashed var(--border);font-size:12px;">
+          <span style="color:var(--muted-foreground);">Incolla nel riquadro sotto o carica un file</span>
+          <label class="btn" style="color:var(--primary);cursor:pointer;">
+            Carica .txt / .md / .html
+            <input type="file" accept=".txt,.md,.markdown,.html" class="hidden" onchange="handlePasteFileUpload(event)" />
+          </label>
+        </div>
+
+        <div>
+          <label class="field-label">Contenuto incollato</label>
+          <textarea id="paste-content-area" rows="6" placeholder="Incolla qui un articolo web, un documento, una mail o un estratto..." onpaste="handleSmartClipboardPaste(event)" oninput="autoSuggestPasteTitle()" class="textarea"></textarea>
+        </div>
+
+        <div>
+          <label class="field-label">Titolo</label>
+          <input id="paste-title-input" type="text" placeholder="Estratto automaticamente o personalizza..." class="input" />
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label class="field-label">Cartella / Sotto-cartella</label>
+            <select id="paste-folder-select" class="select"></select>
+          </div>
+          <div>
+            <label class="field-label">Tipo contenuto</label>
+            <select id="paste-type-select" class="select">
+              <option value="articolo">Articolo</option>
+              <option value="documento">Documento</option>
+              <option value="appunto">Appunto</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label class="field-label">URL / Fonte (opzionale)</label>
+            <input id="paste-url-input" type="url" placeholder="https://..." class="input" />
+          </div>
+          <div>
+            <label class="field-label">Data di richiamo (opzionale)</label>
+            <input id="paste-recall-date" type="date" class="input" />
+          </div>
+        </div>
+
+        <div>
+          <label class="field-label">Tag (separati da virgola)</label>
+          <input id="paste-tags-input" type="text" placeholder="es. ricerca, lavoro, leggere" class="input" />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" onclick="closePasteModal()" class="btn">Annulla</button>
+        <button type="button" onclick="submitPasteModal()" class="btn btn-primary">Cataloga e Salva</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: FOLDERS & SUBFOLDERS -->
+  <div id="folder-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closeFolderModal()">
+    <div class="modal-card narrow">
+      <div class="modal-head">
+        <h3 id="folder-modal-title" class="modal-title">Nuova Cartella Argomento</h3>
+        <button type="button" onclick="closeFolderModal()" class="btn btn-ghost btn-icon">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:10px;background:var(--background);border:1px solid var(--border);font-size:12px;">
+          <span style="color:var(--muted-foreground);">Anteprima:</span>
+          <span id="folder-preview-badge" class="topic-pill"></span>
+        </div>
+        <div>
+          <label class="field-label">Nome cartella o sotto-cartella</label>
+          <input id="folder-name-input" type="text" placeholder="es. Finanza, Ricette, Progetti..." oninput="updateFolderPreview()" class="input" />
+        </div>
+        <div>
+          <label class="field-label">Posizione</label>
+          <select id="folder-parent-select" onchange="updateFolderPreview()" class="select"></select>
+        </div>
+        <div>
+          <label class="field-label">Colore distintivo</label>
+          <div id="folder-color-picker" class="color-grid"></div>
+        </div>
+        <div>
+          <label class="field-label">Simbolo</label>
+          <div id="folder-icon-picker" class="symbol-grid"></div>
+        </div>
+      </div>
+      <div class="modal-foot" style="justify-content:space-between;">
+        <button id="folder-delete-btn" type="button" onclick="deleteEditingFolder()" class="btn btn-ghost hidden" style="color:var(--error);">Elimina</button>
+        <div style="display:flex;gap:8px;margin-left:auto;">
+          <button type="button" onclick="closeFolderModal()" class="btn">Annulla</button>
+          <button type="button" onclick="saveFolderModal()" class="btn btn-primary">Salva</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: CONFIRM DELETE -->
+  <div id="confirm-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closeConfirmModal()">
+    <div class="modal-card narrow">
+      <div class="modal-head">
+        <h3 id="confirm-modal-title" class="modal-title">Conferma</h3>
+      </div>
+      <div class="modal-body">
+        <p id="confirm-modal-desc" style="margin:0;font-size:13px;color:var(--muted-foreground);"></p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" onclick="closeConfirmModal()" class="btn">Annulla</button>
+        <button id="confirm-modal-action" type="button" class="btn btn-danger">Elimina</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 5: ICON & MOBILE INSTALL GUIDE -->
+  <div id="icon-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closeIconModal()">
+    <div class="modal-card narrow">
+      <div class="modal-head">
+        <h3 class="modal-title">Folio — Icona &amp; App Mobile</h3>
+        <button type="button" onclick="closeIconModal()" class="btn btn-ghost btn-icon">✕</button>
+      </div>
+      <div class="modal-body" style="text-align:center;">
+        <div style="display:flex;align-items:flex-end;justify-content:center;gap:18px;padding:16px;border-radius:12px;background:var(--background);border:1px solid var(--border);">
+          <div>
+            <img src="icons/icon-512.png" alt="Icona Folio" style="width:84px;height:84px;border-radius:20px;box-shadow:var(--shadow-md);" />
+            <div style="font-size:12px;color:var(--muted-foreground);margin-top:4px;">Home Screen</div>
+          </div>
+          <div>
+            <img src="icons/icon-192.png" alt="Icona Dock" style="width:48px;height:48px;border-radius:12px;box-shadow:var(--shadow-xs);" />
+            <div style="font-size:12px;color:var(--muted-foreground);margin-top:4px;">Dock</div>
+          </div>
+        </div>
+
+        <div style="text-align:left;padding:12px;border-radius:11px;background:var(--background);border:1px solid var(--border);font-size:12px;line-height:1.6;">
+          <strong style="display:block;margin-bottom:4px;">Come installare Folio sul cellulare:</strong>
+          <div><strong>iPhone (Safari):</strong> tocca il tasto <em>Condividi</em> (quadrato con freccia verso l'alto) → <strong>Aggiungi alla schermata Home</strong>.</div>
+          <div style="margin-top:4px;"><strong>Android (Chrome):</strong> tocca il menu <em>⋮</em> in alto a destra → <strong>Installa app</strong> (oppure <em>Aggiungi a schermata Home</em>).</div>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;">
+          <a href="icons/icon-512.png" download="folio-icon-512.png" class="btn btn-primary" style="text-decoration:none;">Scarica PNG 512×512</a>
+          <a href="icons/icon.svg" download="folio-icon.svg" class="btn" style="text-decoration:none;">Scarica SVG</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast-container" class="toast-wrap"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

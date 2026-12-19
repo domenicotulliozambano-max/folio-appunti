@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="folioBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#214660"/>
+      <stop offset="55%" stop-color="#153147"/>
+      <stop offset="100%" stop-color="#0B1C2B"/>
+    </linearGradient>
+    <linearGradient id="folioCoral" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F2725B"/>
+      <stop offset="100%" stop-color="#DC4E39"/>
+    </linearGradient>
+    <linearGradient id="folioEmerald" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#22C993"/>
+      <stop offset="100%" stop-color="#0E9F6E"/>
+    </linearGradient>
+    <linearGradient id="folioSky" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#4EC6FA"/>
+      <stop offset="100%" stop-color="#1E9CE0"/>
+    </linearGradient>
+    <linearGradient id="folioPaper" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFDF8"/>
+      <stop offset="100%" stop-color="#F3ECE0"/>
+    </linearGradient>
+    <linearGradient id="folioGold" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FCD34D"/>
+      <stop offset="45%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#C86D05"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#folioBg)"/>
+  <rect x="6" y="6" width="116" height="116" rx="26" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1.5"/>
+  <path d="M24 38c0-4.4 3.6-8 8-8h22c4 0 6.5 2.2 8.2 5.2l1.6 2.8h32.2c4.4 0 8 3.6 8 8v12H24V38z" fill="url(#folioCoral)"/>
+  <path d="M21 48c0-4.4 3.6-8 8-8h34.5l1.7-2.8c1.7-3 4.2-5.2 8.2-5.2h21.6c4.4 0 8 3.6 8 8v16H21V48z" fill="url(#folioEmerald)"/>
+  <path d="M19 56c0-4.4 3.6-8 8-8h22c4 0 6.5 2.2 8.2 5.2l1.6 2.8h42.2c4.4 0 8 3.6 8 8v14H19V56z" fill="url(#folioSky)"/>
+  <rect x="17" y="57" width="94" height="56" rx="10" fill="url(#folioPaper)"/>
+  <rect x="29" y="69" width="27" height="3.8" rx="1.9" fill="#D4CBB9"/>
+  <rect x="29" y="81" width="42" height="3.8" rx="1.9" fill="#E1D8C8"/>
+  <rect x="29" y="90" width="66" height="3.8" rx="1.9" fill="#E1D8C8"/>
+  <rect x="29" y="99" width="52" height="3.8" rx="1.9" fill="#E1D8C8"/>
+  <path d="M80 53h18a4 4 0 0 1 4 4v34.5c0 1.4-1.6 2.3-2.8 1.5l-10.2-6.8-10.2 6.8c-1.2.8-2.8-.1-2.8-1.5V57a4 4 0 0 1 4-4z" fill="url(#folioGold)"/>
+  <path d="M89 64.5l2.1 5.4 5.4 2.1-5.4 2.1-2.1 5.4-2.1-5.4-5.4-2.1 5.4-2.1z" fill="#FFFBEB"/>
+</svg>
