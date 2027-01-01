@@ -113,6 +113,8 @@ function dateOffsetStr(daysFromNow) {
   return d.toISOString().slice(0, 10);
 }
 
+const CLEAR_FLAG_KEY = 'folio_docs_cleared_20270101';
+
 function createInitialData() {
   const folders = [
     { id: 'f-letture', name: 'Letture & Articoli', parentId: null, color: '#0EA5E9', icon: '📰' },
@@ -126,119 +128,24 @@ function createInitialData() {
     { id: 'f-idee', name: 'Idee Personali', parentId: null, color: '#65A30D', icon: '💡' }
   ];
 
-  const notes = [
-    {
-      id: 'n-1',
-      refCode: 'REF-001',
-      recallAlias: 'guida-rapida',
-      title: 'Benvenuto in Folio: organizza appunti e articoli e ritrovali in 3 secondi',
-      type: 'articolo',
-      folderId: 'f-prompt',
-      sourceUrl: '',
-      tags: ['metodo', 'produttività', 'ricerca'],
-      pinned: true,
-      recallDate: dateOffsetStr(0),
-      createdAt: isoDaysAgo(0, 10, 40),
-      updatedAt: isoDaysAgo(0, 10, 40),
-      content: `## Il tuo archivio sempre in tasca\n\nFolio cataloga automaticamente ogni appunto, documento o articolo incollato per **data di inserimento** e lo suddivide in **cartelle e sotto-cartelle con colori distintivi**.\n\n> Un archivio è utile quanto la velocità con cui riesci a richiamare l'informazione chiave al momento giusto.\n\n### Funzionalità principali\n- Tocca **Incolla** per archiviare articoli web, email o file (\`.txt\`, \`.md\`, \`.html\`) con pulizia automatica del testo.\n- Crea **cartelle e sotto-cartelle** dal menu laterale scegliendo un colore distintivo per ogni argomento.\n- Usa **Cerca / Rintraccia (⌘K)** per trovare qualsiasi parola, codice \`@REF-001\`, alias \`@guida-rapida\` o mese e saltare subito al passaggio evidenziato.\n- Imposta un ==promemoria di richiamo== sugli articoli da rileggere.`
-    },
-    {
-      id: 'n-2',
-      refCode: 'REF-002',
-      recallAlias: 'sintesi-mercati',
-      title: 'Outlook Europeo: tassi, energia e investimenti infrastrutturali',
-      type: 'articolo',
-      folderId: 'f-economia',
-      sourceUrl: 'https://esempio.it/economia/outlook-europa',
-      tags: ['europa', 'macroeconomia', 'tassi'],
-      pinned: false,
-      recallDate: dateOffsetStr(2),
-      createdAt: isoDaysAgo(1, 16, 20),
-      updatedAt: isoDaysAgo(1, 16, 20),
-      content: `## Punti salienti dell'articolo incollato\n\n- **Stabilizzazione dei tassi reali** con maggiore prevedibilità per le PMI.\n- Accelerazione degli investimenti su **reti elettriche intelligenti** e storage rinnovabile.\n- Crescita della domanda di ==automazione industriale== nei distretti produttivi.\n\n### Citazione da conservare\n> Le aziende che integrano sistemi di conoscenza interna riducono del 28% il tempo speso nella ricerca documentale.`
-    },
-    {
-      id: 'n-3',
-      refCode: 'REF-003',
-      recallAlias: 'checklist-contratti',
-      title: 'Checklist revisione contratti fornitori e clausole SLA',
-      type: 'documento',
-      folderId: 'f-documenti',
-      sourceUrl: '',
-      tags: ['contratti', 'sla', 'verifica'],
-      pinned: true,
-      recallDate: dateOffsetStr(0),
-      createdAt: isoDaysAgo(3, 9, 15),
-      updatedAt: isoDaysAgo(2, 14, 10),
-      content: `## Verifica clausole prima della firma\n\n- Controllare preavviso di disdetta (minimo 30 giorni, preferibilmente senza rinnovo tacito).\n- Verificare i **tempi di risposta garantiti (SLA)** e le penali di disservizio.\n- Confermare l'esportabilità integrale dei dati in formato aperto (\`JSON\` / \`CSV\`).`
-    },
-    {
-      id: 'n-4',
-      refCode: 'REF-004',
-      recallAlias: 'sonno-memoria',
-      title: 'Consolidamento della memoria e cicli di sonno profondo',
-      type: 'articolo',
-      folderId: 'f-scienza',
-      sourceUrl: 'https://esempio.it/scienza/sonno-memoria',
-      tags: ['neuroscienze', 'salute'],
-      pinned: false,
-      recallDate: '',
-      createdAt: isoDaysAgo(9, 21, 5),
-      updatedAt: isoDaysAgo(9, 21, 5),
-      content: `## Sintesi ricerca\n\nDurante le fasi di sonno a onde lente l'ippocampo trasferisce le informazioni acquisite nella giornata verso la corteccia prefrontale.\n\n- Evitare luce blu intensa nei 45 minuti precedenti il riposo.\n- Una breve **rilettura attiva** di 5 minuti degli appunti chiave favorisce la ritenzione a lungo termine.`
-    },
-    {
-      id: 'n-5',
-      refCode: 'REF-005',
-      recallAlias: 'note-roadmap',
-      title: 'Verbale riunione: priorità trimestrali e prossimi passi',
-      type: 'appunto',
-      folderId: 'f-riunioni',
-      sourceUrl: '',
-      tags: ['roadmap', 'team'],
-      pinned: false,
-      recallDate: dateOffsetStr(5),
-      createdAt: isoDaysAgo(14, 11, 30),
-      updatedAt: isoDaysAgo(14, 12, 10),
-      content: `## Decisioni prese\n\n- Priorità assoluta alla **velocità di ricerca** e alla fruibilità su smartphone.\n- Ridurre a 2 tocchi l'inserimento di nuovi articoli incollati.\n- Raccogliere feedback con revisione a fine mese.`
-    },
-    {
-      id: 'n-6',
-      refCode: 'REF-006',
-      recallAlias: 'spunti-personali',
-      title: 'Lista letture e idee personali',
-      type: 'appunto',
-      folderId: 'f-idee',
-      sourceUrl: '',
-      tags: ['libri', 'ispirazione'],
-      pinned: false,
-      recallDate: '',
-      createdAt: isoDaysAgo(35, 18, 45),
-      updatedAt: isoDaysAgo(35, 18, 45),
-      content: `## Spunti da approfondire\n\n- Raccolta di saggi sul design dell'informazione.\n- Archivio personale delle citazioni più utili incontrate durante l'anno.\n- Revisione settimanale di 15 minuti il venerdì per gli appunti in scadenza.`
-    }
-  ];
-
   return {
     folders,
-    notes,
-    nextRefNumber: 7,
-    recentIds: ['n-1', 'n-3', 'n-2'],
-    savedSearches: [
-      { id: 'sq-1', label: 'Articoli economia', query: 'europa', type: 'articolo' },
-      { id: 'sq-2', label: 'Contratti & SLA', query: 'SLA', type: 'documento' }
-    ],
+    notes: [],
+    nextRefNumber: 1,
+    recentIds: [],
+    savedSearches: [],
     expandedFolders: { 'f-letture': true, 'f-lavoro': true, 'f-tech': true }
   };
 }
 
 function loadState() {
+  let state = null;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.folders) && Array.isArray(parsed.notes)) {
-        return {
+        state = {
           folders: parsed.folders,
           notes: parsed.notes,
           nextRefNumber: parsed.nextRefNumber || (parsed.notes.length + 1),
@@ -249,7 +156,21 @@ function loadState() {
       }
     }
   } catch (e) {}
-  return createInitialData();
+
+  if (!state) state = createInitialData();
+
+  try {
+    if (localStorage.getItem(CLEAR_FLAG_KEY) !== '1') {
+      state.notes = [];
+      state.nextRefNumber = 1;
+      state.recentIds = [];
+      state.savedSearches = [];
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem(CLEAR_FLAG_KEY, '1');
+    }
+  } catch (e) {}
+
+  return state;
 }
 
 let db = loadState();
@@ -362,16 +283,38 @@ function formatMonthLabel(monthKey) {
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
+function getDayKey(iso) {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function formatNumericDate(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  return `${dd}/${mm}/${d.getFullYear()}`;
+}
+
+function formatNumericDateTime(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const time = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+  return `${dd}/${mm} · ${time}`;
+}
+
 function getDateGroupLabel(iso) {
   const d = new Date(iso);
   const now = new Date();
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const startOfItem = new Date(d.getFullYear(), d.getMonth(), d.getDate());
   const diffDays = Math.round((startOfToday - startOfItem) / 86400000);
-  if (diffDays === 0) return `Oggi — ${d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })}`;
-  if (diffDays === 1) return `Ieri — ${d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })}`;
-  if (diffDays > 1 && diffDays <= 7) return 'Ultimi 7 giorni';
-  return formatMonthLabel(getMonthKey(iso));
+  const fullDay = d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
+  if (diffDays === 0) return `Oggi · ${fullDay}`;
+  if (diffDays === 1) return `Ieri · ${fullDay}`;
+  return fullDay;
 }
 
 function formatIsoDay(yyyyMmDd) {
@@ -535,6 +478,8 @@ function noteMatchesQuery(note, rawQuery) {
     ...(note.tags || []).map(t => '#' + t), ...(note.tags || []),
     fp.label, TYPE_LABELS[note.type] || note.type,
     formatMonthLabel(getMonthKey(note.createdAt)),
+    getDateGroupLabel(note.createdAt),
+    formatNumericDate(note.createdAt),
     formatShortDate(note.createdAt),
     note.createdAt.slice(0, 10)
   ].join(' '));
@@ -705,7 +650,9 @@ function setListViewMode(mode) {
 }
 
 function toggleQuickSort() {
-  ui.sortBy = ui.sortBy === 'title' ? 'newest' : 'title';
+  if (ui.sortBy === 'newest') ui.sortBy = 'oldest';
+  else if (ui.sortBy === 'oldest') ui.sortBy = 'title';
+  else ui.sortBy = 'newest';
   document.getElementById('sort-by-select').value = ui.sortBy;
   renderNotesList();
 }
@@ -743,7 +690,7 @@ function renderQuickFilterBar() {
     </button>`).join('');
 
   const sortBtn = document.getElementById('quick-sort-btn');
-  sortBtn.textContent = ui.sortBy === 'title' ? 'A–Z' : 'Recenti';
+  sortBtn.textContent = ui.sortBy === 'title' ? 'A–Z' : (ui.sortBy === 'oldest' ? 'Data ↑' : 'Data ↓');
   document.getElementById('view-compact-btn').classList.toggle('active', ui.listViewMode === 'compact');
   document.getElementById('view-cards-btn').classList.toggle('active', ui.listViewMode === 'cards');
 }
@@ -777,7 +724,7 @@ function renderNoteItemHtml(note, compact) {
           ${matchSnippet ? `<div class="doc-row-match-snippet truncate">${highlightTextHtml(matchSnippet, ui.quickSearch)}</div>` : ''}
         </div>
         <div class="doc-row-right tabular">
-          <span>${formatShortDate(note.createdAt)}</span>
+          <span>${formatNumericDateTime(note.createdAt)}</span>
           <span class="doc-row-type">${TYPE_LABELS[note.type] || 'Appunto'}</span>
         </div>
       </div>`;
@@ -856,13 +803,14 @@ function renderNotesList() {
   container.classList.toggle('compact-mode', compact);
 
   if (!notes.length && !fallbackMatches.length) {
+    const archiveEmpty = db.notes.length === 0;
     container.innerHTML = `
       <div class="empty-state">
         <div style="font-size:28px;">🗂️</div>
-        <strong style="font-size:14px;">Nessun elemento trovato</strong>
-        <p style="margin:0;font-size:12px;color:var(--muted-foreground);">Cambia filtro oppure aggiungi un nuovo appunto o documento.</p>
+        <strong style="font-size:14px;">${archiveEmpty ? 'Nessun documento inserito' : 'Nessun elemento trovato'}</strong>
+        <p style="margin:0;font-size:12px;color:var(--muted-foreground);">${archiveEmpty ? 'I documenti che inserisci appariranno qui in elenco per data.' : 'Cambia filtro oppure aggiungi un nuovo appunto o documento.'}</p>
         <div style="display:flex;gap:8px;margin-top:6px;">
-          ${ui.quickSearch.trim() || hasFilters || ui.activeView !== 'all' ? `<button type="button" onclick="clearQuickSearch();selectView('all');resetAllFilters();" class="btn">Mostra tutti (${db.notes.length})</button>` : ''}
+          ${!archiveEmpty && (ui.quickSearch.trim() || hasFilters || ui.activeView !== 'all') ? `<button type="button" onclick="clearQuickSearch();selectView('all');resetAllFilters();" class="btn">Mostra tutti (${db.notes.length})</button>` : ''}
           <button type="button" onclick="createNewNote()" class="btn btn-primary">+ Nuovo</button>
           <button type="button" onclick="openPasteModal()" class="btn">Incolla Doc</button>
         </div>
@@ -879,7 +827,7 @@ function renderNotesList() {
 
   notes.forEach(note => {
     let key = 'all', label = '', color = null;
-    if (effectiveGroup === 'date') { label = getDateGroupLabel(note.createdAt); key = label; }
+    if (effectiveGroup === 'date') { key = getDayKey(note.createdAt); label = getDateGroupLabel(note.createdAt); }
     else if (effectiveGroup === 'folder') {
       const fp = getFolderPath(note.folderId);
       label = fp.label; color = fp.color; key = note.folderId || 'none';
