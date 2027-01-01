@@ -257,7 +257,9 @@ let db = loadState();
 function saveState() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
-  } catch (e) {}
+  } catch (e) {
+    showToast('Spazio browser esaurito: esporta un backup JSON');
+  }
 }
 
 // =========================================================================
@@ -267,6 +269,7 @@ const ui = {
   activeView: 'all',
   selectedNoteId: db.notes[0]?.id || null,
   editorMode: 'read',
+  listViewMode: localStorage.getItem('folio_list_view') || 'compact',
   quickSearch: '',
   groupBy: 'date',
   sortBy: 'newest',
@@ -279,6 +282,7 @@ const ui = {
   recallFacetType: 'all',
   recallFacetFolder: 'all',
   recallFacetStatus: 'all',
+  recallSortBy: 'newest',
   recallSelectedIdx: 0,
   editingFolderId: null,
   folderDraftColor: TOPIC_COLORS[0].hex,
@@ -379,9 +383,9 @@ function formatIsoDay(yyyyMmDd) {
 function getRecallStatus(recallDate) {
   if (!recallDate) return null;
   const today = new Date().toISOString().slice(0, 10);
-  if (recallDate < today) return { state: 'overdue', cls: 'pill-overdue', label: `Scaduto (${formatIsoDay(recallDate)})` };
-  if (recallDate === today) return { state: 'today', cls: 'pill-today', label: 'Richiamo: Oggi' };
-  return { state: 'upcoming', cls: 'pill-upcoming', label: `Richiamo: ${formatIsoDay(recallDate)}` };
+  if (recallDate < today) return { state: 'overdue', cls: 'pill-overdue', label: `Scaduto (${formatIsoDay(recallDate)})`, shortLabel: `Scad. ${formatIsoDay(recallDate)}` };
+  if (recallDate === today) return { state: 'today', cls: 'pill-today', label: 'Richiamo: Oggi', shortLabel: 'Oggi' };
+  return { state: 'upcoming', cls: 'pill-upcoming', label: `Richiamo: ${formatIsoDay(recallDate)}`, shortLabel: formatIsoDay(recallDate) };
 }
 
 function stripMarkdown(md) {
@@ -395,25 +399,53 @@ function stripMarkdown(md) {
     .trim();
 }
 
+const ACCENT_GROUPS = {
+  a: '[aàáâãä]',
+  e: '[eèéêë]',
+  i: '[iìíîï]',
+  o: '[oòóôõö]',
+  u: '[uùúûü]',
+  c: '[cç]',
+  n: '[nñ]'
+};
+
+function normalizeSearchText(str) {
+  return String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+function buildAccentPattern(token) {
+  const base = normalizeSearchText(token);
+  return Array.from(base).map(ch => ACCENT_GROUPS[ch] || escapeRegExp(ch)).join('');
+}
+
+function formatShortDate(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return d.toLocaleDateString('it-IT', { day: '2-digit', month: 'short' });
+}
+
 function highlightTextHtml(rawText, query) {
   const safe = escapeHtml(rawText);
   const q = (query || '').trim();
   if (!q) return safe;
   const tokens = q.split(/\s+/).filter(t => t.length >= 2);
   if (!tokens.length) return safe;
-  const rx = new RegExp(`(${tokens.map(escapeRegExp).join('|')})`, 'gi');
+  const rx = new RegExp(`(${tokens.map(buildAccentPattern).join('|')})`, 'gi');
   return safe.replace(rx, '<mark class="folio-mark">$1</mark>');
 }
 
 function extractMatchSnippet(content, query, maxLen = 135) {
   const plain = stripMarkdown(content);
-  const q = (query || '').trim().toLowerCase();
+  const q = (query || '').trim();
   if (!q) return plain.slice(0, maxLen) + (plain.length > maxLen ? '…' : '');
-  let idx = plain.toLowerCase().indexOf(q);
+  let idx = plain.search(new RegExp(buildAccentPattern(q), 'i'));
   if (idx === -1) {
-    const tok = q.split(/\s+/).find(t => t.length >= 2 && plain.toLowerCase().includes(t));
+    const tok = q.split(/\s+/).find(t => t.length >= 2 && new RegExp(buildAccentPattern(t), 'i').test(plain));
     if (!tok) return plain.slice(0, maxLen) + (plain.length > maxLen ? '…' : '');
-    idx = plain.toLowerCase().indexOf(tok);
+    idx = plain.search(new RegExp(buildAccentPattern(tok), 'i'));
   }
   const start = Math.max(0, idx - 40);
   const slice = plain.slice(start, start + maxLen);
@@ -459,22 +491,25 @@ function renderMarkdownToHtml(md, highlightQuery = '') {
   if (highlightQuery && highlightQuery.trim().length >= 2) {
     const container = document.createElement('div');
     container.innerHTML = html;
-    const rx = new RegExp(`(${escapeRegExp(highlightQuery.trim())})`, 'gi');
-    const walk = (node) => {
-      if (node.nodeType === Node.TEXT_NODE) {
-        rx.lastIndex = 0;
-        if (rx.test(node.nodeValue)) {
+    const tokens = highlightQuery.trim().split(/\s+/).filter(t => t.length >= 2);
+    if (tokens.length) {
+      const rx = new RegExp(`(${tokens.map(buildAccentPattern).join('|')})`, 'gi');
+      const walk = (node) => {
+        if (node.nodeType === Node.TEXT_NODE) {
           rx.lastIndex = 0;
-          const span = document.createElement('span');
-          span.innerHTML = escapeHtml(node.nodeValue).replace(rx, '<mark class="folio-mark">$1</mark>');
-          node.replaceWith(span);
+          if (rx.test(node.nodeValue)) {
+            rx.lastIndex = 0;
+            const span = document.createElement('span');
+            span.innerHTML = escapeHtml(node.nodeValue).replace(rx, '<mark class="folio-mark">$1</mark>');
+            node.replaceWith(span);
+          }
+        } else if (node.nodeType === Node.ELEMENT_NODE && node.tagName !== 'SCRIPT' && node.tagName !== 'STYLE') {
+          Array.from(node.childNodes).forEach(walk);
         }
-      } else if (node.nodeType === Node.ELEMENT_NODE && node.tagName !== 'SCRIPT' && node.tagName !== 'STYLE') {
-        Array.from(node.childNodes).forEach(walk);
-      }
-    };
-    walk(container);
-    return container.innerHTML;
+      };
+      walk(container);
+      return container.innerHTML;
+    }
   }
   return html;
 }
@@ -490,20 +525,34 @@ function showToast(msg) {
 // FILTERING & SEARCH
 // =========================================================================
 function noteMatchesQuery(note, rawQuery) {
-  const q = (rawQuery || '').trim().toLowerCase();
+  const q = normalizeSearchText(rawQuery).trim();
   if (!q) return true;
   const fp = getFolderPath(note.folderId);
-  const haystack = [
-    note.title, note.content, note.refCode, '@' + note.refCode,
+  const refNum = (note.refCode || '').replace(/^REF-/i, '');
+  const haystack = normalizeSearchText([
+    note.title, note.content, note.refCode, '@' + note.refCode, refNum,
     note.recallAlias, '@' + (note.recallAlias || ''), note.sourceUrl,
     ...(note.tags || []).map(t => '#' + t), ...(note.tags || []),
     fp.label, TYPE_LABELS[note.type] || note.type,
-    formatMonthLabel(getMonthKey(note.createdAt)), note.createdAt.slice(0, 10)
-  ].join(' ').toLowerCase();
+    formatMonthLabel(getMonthKey(note.createdAt)),
+    formatShortDate(note.createdAt),
+    note.createdAt.slice(0, 10)
+  ].join(' '));
   return q.split(/\s+/).filter(Boolean).every(term => haystack.includes(term));
 }
 
-function getFilteredNotes() {
+function sortNotesList(list, sortMode) {
+  list.sort((a, b) => {
+    if (sortMode === 'newest') return new Date(b.createdAt) - new Date(a.createdAt);
+    if (sortMode === 'oldest') return new Date(a.createdAt) - new Date(b.createdAt);
+    if (sortMode === 'updated') return new Date(b.updatedAt) - new Date(a.updatedAt);
+    if (sortMode === 'title') return (a.title || '').localeCompare(b.title || '', 'it', { sensitivity: 'base' });
+    return 0;
+  });
+  return list;
+}
+
+function getBaseViewNotes() {
   let list = [...db.notes];
 
   if (ui.activeView === 'recalls') list = list.filter(n => Boolean(n.recallDate));
@@ -519,8 +568,6 @@ function getFilteredNotes() {
     const mKey = ui.activeView.slice(6);
     list = list.filter(n => getMonthKey(n.createdAt) === mKey);
   }
-
-  if (ui.typeFilter !== 'all') list = list.filter(n => n.type === ui.typeFilter);
 
   if (ui.datePreset !== 'all') {
     const now = new Date();
@@ -540,21 +587,29 @@ function getFilteredNotes() {
     });
   }
 
+  return list;
+}
+
+function getFilteredNotes() {
+  let list = getBaseViewNotes();
+
+  if (ui.typeFilter !== 'all') list = list.filter(n => n.type === ui.typeFilter);
   if (ui.quickSearch.trim()) list = list.filter(n => noteMatchesQuery(n, ui.quickSearch));
 
   if (ui.activeView === 'recalls') {
     list.sort((a, b) => (a.recallDate || '9999').localeCompare(b.recallDate || '9999'));
   } else if (ui.activeView !== 'recent') {
-    list.sort((a, b) => {
-      if (ui.sortBy === 'newest') return new Date(b.createdAt) - new Date(a.createdAt);
-      if (ui.sortBy === 'oldest') return new Date(a.createdAt) - new Date(b.createdAt);
-      if (ui.sortBy === 'updated') return new Date(b.updatedAt) - new Date(a.updatedAt);
-      if (ui.sortBy === 'title') return (a.title || '').localeCompare(b.title || '', 'it');
-      return 0;
-    });
+    sortNotesList(list, ui.sortBy);
   }
 
   return list;
+}
+
+function getArchiveFallbackMatches(excludedIds) {
+  const q = ui.quickSearch.trim();
+  if (!q) return [];
+  const list = db.notes.filter(n => !excludedIds.has(n.id) && noteMatchesQuery(n, q));
+  return sortNotesList(list, ui.sortBy);
 }
 
 // =========================================================================
@@ -564,7 +619,7 @@ function renderSidebar() {
   const today = new Date().toISOString().slice(0, 10);
   const dueRecalls = db.notes.filter(n => n.recallDate && n.recallDate <= today).length;
   const smartItems = [
-    { id: 'all', label: 'Tutti gli Appunti', count: db.notes.length, icon: '🗂️' },
+    { id: 'all', label: 'Elenco Documenti', count: db.notes.length, icon: '🗂️' },
     { id: 'chronological', label: 'Catalogo per Data', count: db.notes.length, icon: '📅' },
     { id: 'recalls', label: 'Richiami & Scadenze', count: db.notes.filter(n => n.recallDate).length, urgent: dueRecalls, icon: '🔖' },
     { id: 'pinned', label: 'In Evidenza', count: db.notes.filter(n => n.pinned).length, icon: '⭐' },
@@ -641,10 +696,122 @@ function renderSidebar() {
 }
 
 // =========================================================================
-// RENDER: CATALOG LIST
+// RENDER: CATALOG LIST & COMPACT DOCUMENT INDEX
 // =========================================================================
+function setListViewMode(mode) {
+  ui.listViewMode = mode === 'cards' ? 'cards' : 'compact';
+  try { localStorage.setItem('folio_list_view', ui.listViewMode); } catch (e) {}
+  renderNotesList();
+}
+
+function toggleQuickSort() {
+  ui.sortBy = ui.sortBy === 'title' ? 'newest' : 'title';
+  document.getElementById('sort-by-select').value = ui.sortBy;
+  renderNotesList();
+}
+
+function showAllAndKeepSearch() {
+  ui.activeView = 'all';
+  ui.typeFilter = 'all';
+  ui.datePreset = 'all';
+  ui.dateFrom = '';
+  ui.dateTo = '';
+  document.getElementById('type-filter-select').value = 'all';
+  document.getElementById('date-preset-select').value = 'all';
+  document.getElementById('custom-date-range').classList.add('hidden');
+  renderAll();
+}
+
+function renderQuickFilterBar() {
+  const baseNotes = getBaseViewNotes();
+  const counts = {
+    all: baseNotes.length,
+    documento: baseNotes.filter(n => n.type === 'documento').length,
+    articolo: baseNotes.filter(n => n.type === 'articolo').length,
+    appunto: baseNotes.filter(n => n.type === 'appunto').length
+  };
+  const items = [
+    { id: 'all', label: 'Tutti', count: counts.all },
+    { id: 'documento', label: 'Doc', count: counts.documento },
+    { id: 'articolo', label: 'Articoli', count: counts.articolo },
+    { id: 'appunto', label: 'Appunti', count: counts.appunto }
+  ];
+  document.getElementById('quick-type-pills').innerHTML = items.map(item => `
+    <button type="button" onclick="setTypeFilter('${item.id}')" class="quick-pill ${ui.typeFilter === item.id ? 'active' : ''}">
+      <span>${item.label}</span>
+      <span class="quick-pill-count tabular">${item.count}</span>
+    </button>`).join('');
+
+  const sortBtn = document.getElementById('quick-sort-btn');
+  sortBtn.textContent = ui.sortBy === 'title' ? 'A–Z' : 'Recenti';
+  document.getElementById('view-compact-btn').classList.toggle('active', ui.listViewMode === 'compact');
+  document.getElementById('view-cards-btn').classList.toggle('active', ui.listViewMode === 'cards');
+}
+
+function renderNoteItemHtml(note, compact) {
+  const fp = getFolderPath(note.folderId);
+  const selected = note.id === ui.selectedNoteId;
+  const recall = getRecallStatus(note.recallDate);
+  const q = ui.quickSearch.trim();
+
+  if (compact) {
+    const titleMatched = q && normalizeSearchText(note.title || '').includes(normalizeSearchText(q));
+    const matchSnippet = q && !titleMatched ? extractMatchSnippet(note.content, q, 95) : '';
+    return `
+      <div role="button" tabindex="0" onclick="selectNote('${note.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectNote('${note.id}');}" class="doc-row ${selected ? 'selected' : ''}">
+        <span class="doc-row-stripe" style="background:${fp.color};"></span>
+        <div class="doc-row-main">
+          <div class="doc-row-title-line">
+            <span class="doc-row-title truncate">${highlightTextHtml(note.title || 'Senza titolo', ui.quickSearch)}</span>
+            ${note.pinned ? `<span style="color:var(--warning);flex-shrink:0;" title="In evidenza">★</span>` : ''}
+          </div>
+          <div class="doc-row-meta">
+            <span class="doc-row-folder truncate" style="color:${fp.color};">
+              <span class="color-dot" style="width:6px;height:6px;background:${fp.color};"></span>
+              <span class="truncate">${escapeHtml(fp.shortLabel)}</span>
+            </span>
+            <span>·</span>
+            <span class="mono truncate">${note.recallAlias ? '@' + escapeHtml(note.recallAlias) : escapeHtml(note.refCode)}</span>
+            ${recall ? `<span class="status-pill ${recall.cls}" style="padding:1px 6px;font-size:10.5px;">${recall.shortLabel}</span>` : ''}
+          </div>
+          ${matchSnippet ? `<div class="doc-row-match-snippet truncate">${highlightTextHtml(matchSnippet, ui.quickSearch)}</div>` : ''}
+        </div>
+        <div class="doc-row-right tabular">
+          <span>${formatShortDate(note.createdAt)}</span>
+          <span class="doc-row-type">${TYPE_LABELS[note.type] || 'Appunto'}</span>
+        </div>
+      </div>`;
+  }
+
+  const snippet = extractMatchSnippet(note.content, ui.quickSearch, 110);
+  return `
+    <div role="button" tabindex="0" onclick="selectNote('${note.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectNote('${note.id}');}" class="note-card ${selected ? 'selected' : ''}">
+      <span class="note-card-stripe" style="background:${fp.color};"></span>
+      <div class="note-card-top">
+        <span class="topic-pill truncate" style="background:${fp.color}1e;color:${fp.color};">
+          <span class="color-dot" style="width:7px;height:7px;background:${fp.color};"></span>
+          <span class="truncate">${escapeHtml(fp.shortLabel)}</span>
+        </span>
+        <span class="tabular" style="color:var(--muted-foreground);flex-shrink:0;">${formatShortDateTime(note.createdAt)}</span>
+      </div>
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:6px;">
+        <h3 class="note-card-title line-clamp-2">${highlightTextHtml(note.title || 'Senza titolo', ui.quickSearch)}</h3>
+        ${note.pinned ? `<span style="color:var(--warning);flex-shrink:0;">★</span>` : ''}
+      </div>
+      <p class="note-card-snippet line-clamp-2">${highlightTextHtml(snippet || 'Appunto vuoto...', ui.quickSearch)}</p>
+      <div class="note-card-footer">
+        <span class="mini-tag">${TYPE_LABELS[note.type] || 'Appunto'}</span>
+        <span class="mono" style="color:var(--muted-foreground);">${escapeHtml(note.refCode)}</span>
+        ${recall ? `<span class="status-pill ${recall.cls}" style="margin-left:auto;">${recall.label}</span>` : ''}
+      </div>
+    </div>`;
+}
+
 function renderNotesList() {
+  renderQuickFilterBar();
+
   const notes = getFilteredNotes();
+  const fallbackMatches = getArchiveFallbackMatches(new Set(notes.map(n => n.id)));
   const titleEl = document.getElementById('active-view-title');
   const dotEl = document.getElementById('active-view-dot');
   const subBar = document.getElementById('subfolder-pills-bar');
@@ -653,7 +820,7 @@ function renderNotesList() {
   dotEl.classList.add('hidden');
   subBar.classList.add('hidden');
 
-  if (ui.activeView === 'all') titleEl.textContent = 'Tutti gli Appunti';
+  if (ui.activeView === 'all') titleEl.textContent = 'Documenti';
   else if (ui.activeView === 'chronological') titleEl.textContent = 'Catalogo Cronologico';
   else if (ui.activeView === 'recalls') titleEl.textContent = 'Richiami & Scadenze';
   else if (ui.activeView === 'pinned') titleEl.textContent = 'In Evidenza';
@@ -684,14 +851,18 @@ function renderNotesList() {
   const hasFilters = ui.typeFilter !== 'all' || ui.datePreset !== 'all' || ui.groupBy !== 'date' || ui.sortBy !== 'newest';
   document.getElementById('active-filter-indicator').classList.toggle('hidden', !hasFilters);
 
+  const compact = ui.listViewMode === 'compact';
   const container = document.getElementById('notes-list-container');
-  if (!notes.length) {
+  container.classList.toggle('compact-mode', compact);
+
+  if (!notes.length && !fallbackMatches.length) {
     container.innerHTML = `
       <div class="empty-state">
         <div style="font-size:28px;">🗂️</div>
         <strong style="font-size:14px;">Nessun elemento trovato</strong>
         <p style="margin:0;font-size:12px;color:var(--muted-foreground);">Cambia filtro oppure aggiungi un nuovo appunto o documento.</p>
         <div style="display:flex;gap:8px;margin-top:6px;">
+          ${ui.quickSearch.trim() || hasFilters || ui.activeView !== 'all' ? `<button type="button" onclick="clearQuickSearch();selectView('all');resetAllFilters();" class="btn">Mostra tutti (${db.notes.length})</button>` : ''}
           <button type="button" onclick="createNewNote()" class="btn btn-primary">+ Nuovo</button>
           <button type="button" onclick="openPasteModal()" class="btn">Incolla Doc</button>
         </div>
@@ -699,7 +870,10 @@ function renderNotesList() {
     return;
   }
 
-  const effectiveGroup = ui.activeView === 'chronological' ? 'date' : ui.groupBy;
+  const effectiveGroup = ui.activeView === 'chronological'
+    ? 'date'
+    : (ui.sortBy === 'title' ? 'none' : ui.groupBy);
+
   const groups = [];
   const gMap = new Map();
 
@@ -714,7 +888,7 @@ function renderNotesList() {
     gMap.get(key).items.push(note);
   });
 
-  container.innerHTML = groups.map(group => {
+  let html = groups.map(group => {
     const header = group.label ? `
       <div class="group-header">
         <span style="display:flex;align-items:center;gap:6px;">
@@ -724,37 +898,24 @@ function renderNotesList() {
         <span class="tabular">${group.items.length}</span>
       </div>` : '';
 
-    const cards = group.items.map(note => {
-      const fp = getFolderPath(note.folderId);
-      const selected = note.id === ui.selectedNoteId;
-      const recall = getRecallStatus(note.recallDate);
-      const snippet = extractMatchSnippet(note.content, ui.quickSearch, 110);
-
-      return `
-        <div role="button" tabindex="0" onclick="selectNote('${note.id}')" class="note-card ${selected ? 'selected' : ''}">
-          <span class="note-card-stripe" style="background:${fp.color};"></span>
-          <div class="note-card-top">
-            <span class="topic-pill truncate" style="background:${fp.color}1e;color:${fp.color};">
-              <span class="color-dot" style="width:7px;height:7px;background:${fp.color};"></span>
-              <span class="truncate">${escapeHtml(fp.shortLabel)}</span>
-            </span>
-            <span class="tabular" style="color:var(--muted-foreground);flex-shrink:0;">${formatShortDateTime(note.createdAt)}</span>
-          </div>
-          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:6px;">
-            <h3 class="note-card-title line-clamp-2">${highlightTextHtml(note.title || 'Senza titolo', ui.quickSearch)}</h3>
-            ${note.pinned ? `<span style="color:var(--warning);flex-shrink:0;">★</span>` : ''}
-          </div>
-          <p class="note-card-snippet line-clamp-2">${highlightTextHtml(snippet || 'Appunto vuoto...', ui.quickSearch)}</p>
-          <div class="note-card-footer">
-            <span class="mini-tag">${TYPE_LABELS[note.type] || 'Appunto'}</span>
-            <span class="mono" style="color:var(--muted-foreground);">${escapeHtml(note.refCode)}</span>
-            ${recall ? `<span class="status-pill ${recall.cls}" style="margin-left:auto;">${recall.label}</span>` : ''}
-          </div>
-        </div>`;
-    }).join('');
-
-    return `<div class="group-block">${header}${cards}</div>`;
+    const itemsHtml = group.items.map(note => renderNoteItemHtml(note, compact)).join('');
+    return `<div class="group-block">${header}${itemsHtml}</div>`;
   }).join('');
+
+  if (fallbackMatches.length) {
+    const banner = !notes.length
+      ? `<div class="global-search-banner">
+           <span>Trovati <strong>${fallbackMatches.length}</strong> documenti in tutto l'archivio</span>
+           <button type="button" onclick="showAllAndKeepSearch()" class="btn" style="padding:3px 8px;">Mostra tutto</button>
+         </div>`
+      : `<div class="group-header">
+           <span>Altri risultati in tutto l'archivio</span>
+           <span class="tabular">${fallbackMatches.length}</span>
+         </div>`;
+    html += `<div class="group-block">${banner}${fallbackMatches.map(note => renderNoteItemHtml(note, compact)).join('')}</div>`;
+  }
+
+  container.innerHTML = html;
 }
 
 // =========================================================================
@@ -1219,7 +1380,12 @@ function clearQuickSearch() {
 }
 function setGroupBy(v) { ui.groupBy = v; renderNotesList(); }
 function setSortBy(v) { ui.sortBy = v; renderNotesList(); }
-function setTypeFilter(v) { ui.typeFilter = v; renderNotesList(); }
+function setTypeFilter(v) {
+  ui.typeFilter = v;
+  const sel = document.getElementById('type-filter-select');
+  if (sel) sel.value = v;
+  renderNotesList();
+}
 function setDatePreset(v) {
   ui.datePreset = v;
   document.getElementById('custom-date-range').classList.toggle('hidden', v !== 'custom');
@@ -1258,10 +1424,19 @@ function openRecallModal() {
 }
 function closeRecallModal() { document.getElementById('recall-modal').classList.add('hidden'); }
 
+function clearRecallSearch() {
+  const inp = document.getElementById('recall-search-input');
+  inp.value = '';
+  inp.focus();
+  ui.recallSelectedIdx = 0;
+  renderRecallResults();
+}
+
 function setRecallFacet(kind, val) {
   if (kind === 'type') ui.recallFacetType = val;
   if (kind === 'folder') ui.recallFacetFolder = val;
   if (kind === 'status') ui.recallFacetStatus = val;
+  if (kind === 'sort') ui.recallSortBy = val;
   ui.recallSelectedIdx = 0;
   renderRecallFacets();
   renderRecallResults();
@@ -1269,10 +1444,14 @@ function setRecallFacet(kind, val) {
 
 function renderRecallFacets() {
   const types = [
-    { id: 'all', label: 'Tutti' },
-    { id: 'appunto', label: 'Appunti' },
-    { id: 'articolo', label: 'Articoli' },
-    { id: 'documento', label: 'Documenti' }
+    { id: 'all', label: `Tutti (${db.notes.length})` },
+    { id: 'documento', label: `Documenti (${db.notes.filter(n => n.type === 'documento').length})` },
+    { id: 'articolo', label: `Articoli (${db.notes.filter(n => n.type === 'articolo').length})` },
+    { id: 'appunto', label: `Appunti (${db.notes.filter(n => n.type === 'appunto').length})` }
+  ];
+  const sorts = [
+    { id: 'newest', label: 'Più recenti' },
+    { id: 'title', label: 'Elenco A–Z' }
   ];
   const statuses = [
     { id: 'all', label: 'Ogni stato' },
@@ -1281,6 +1460,7 @@ function renderRecallFacets() {
   ];
   document.getElementById('recall-facets-bar').innerHTML = `
     ${types.map(t => `<button type="button" onclick="setRecallFacet('type','${t.id}')" class="facet-pill ${ui.recallFacetType === t.id ? 'active' : ''}">${t.label}</button>`).join('')}
+    ${sorts.map(s => `<button type="button" onclick="setRecallFacet('sort','${s.id}')" class="facet-pill ${ui.recallSortBy === s.id ? 'active' : ''}">${s.label}</button>`).join('')}
     ${statuses.map(s => `<button type="button" onclick="setRecallFacet('status','${s.id}')" class="facet-pill ${ui.recallFacetStatus === s.id ? 'active' : ''}">${s.label}</button>`).join('')}
     <select onchange="setRecallFacet('folder', this.value)" class="select" style="width:auto;padding:4px 8px;font-size:12px;border-radius:999px;">
       <option value="all" ${ui.recallFacetFolder === 'all' ? 'selected' : ''}>Tutte le cartelle</option>
@@ -1330,6 +1510,7 @@ function deleteSavedSearch(id) {
 function renderRecallResults() {
   const q = document.getElementById('recall-search-input').value.trim();
   document.getElementById('save-query-btn').classList.toggle('hidden', q.length < 2);
+  document.getElementById('clear-recall-search-btn').classList.toggle('hidden', !q);
 
   let matches = [...db.notes];
   if (ui.recallFacetType !== 'all') matches = matches.filter(n => n.type === ui.recallFacetType);
@@ -1342,25 +1523,32 @@ function renderRecallResults() {
 
   if (q) {
     matches = matches.filter(n => noteMatchesQuery(n, q));
-    const ql = q.toLowerCase();
+    const ql = normalizeSearchText(q);
     matches.sort((a, b) => {
+      if (ui.recallSortBy === 'title') {
+        return (a.title || '').localeCompare(b.title || '', 'it', { sensitivity: 'base' });
+      }
       const score = n => {
         let s = 0;
-        if (('@' + n.refCode).toLowerCase().includes(ql) || ('@' + (n.recallAlias || '')).toLowerCase().includes(ql)) s += 100;
-        if ((n.title || '').toLowerCase().includes(ql)) s += 50;
-        if ((n.tags || []).some(t => t.toLowerCase().includes(ql))) s += 30;
+        if (normalizeSearchText('@' + n.refCode).includes(ql) || normalizeSearchText('@' + (n.recallAlias || '')).includes(ql)) s += 100;
+        if (normalizeSearchText(n.title || '').includes(ql)) s += 50;
+        if ((n.tags || []).some(t => normalizeSearchText(t).includes(ql))) s += 30;
         if (n.pinned) s += 10;
         return s;
       };
       return score(b) - score(a) || (new Date(b.createdAt) - new Date(a.createdAt));
     });
+  } else if (ui.recallSortBy === 'title') {
+    matches.sort((a, b) => (a.title || '').localeCompare(b.title || '', 'it', { sensitivity: 'base' }));
   } else {
-    matches.sort((a, b) => (b.recallDate ? 1 : 0) - (a.recallDate ? 1 : 0) || (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (new Date(b.createdAt) - new Date(a.createdAt)));
+    matches.sort((a, b) => (new Date(b.createdAt) - new Date(a.createdAt)));
   }
 
   currentRecallMatches = matches;
   if (ui.recallSelectedIdx >= matches.length) ui.recallSelectedIdx = 0;
-  document.getElementById('recall-results-summary').textContent = `${matches.length} risultati`;
+  document.getElementById('recall-results-summary').textContent = q
+    ? `${matches.length} di ${db.notes.length} documenti`
+    : `${matches.length} documenti inseriti`;
 
   const listEl = document.getElementById('recall-results-list');
   if (!matches.length) {
@@ -1380,6 +1568,7 @@ function renderRecallResults() {
               <span class="color-dot" style="width:7px;height:7px;background:${fp.color};"></span>
               <span>${escapeHtml(fp.label)}</span>
             </span>
+            <span class="mini-tag" style="padding:0 6px;font-size:11px;">${TYPE_LABELS[note.type] || 'Appunto'}</span>
             <span class="mono truncate" style="color:var(--muted-foreground);">${note.recallAlias ? '@' + escapeHtml(note.recallAlias) : '@' + escapeHtml(note.refCode)}</span>
           </div>
           <span class="tabular" style="color:var(--muted-foreground);flex-shrink:0;">${formatShortDateTime(note.createdAt)}</span>
@@ -1388,7 +1577,7 @@ function renderRecallResults() {
           <span class="truncate">${highlightTextHtml(note.title || 'Senza titolo', q)}</span>
           ${recall ? `<span class="status-pill ${recall.cls}" style="flex-shrink:0;">${recall.label}</span>` : ''}
         </div>
-        <div class="line-clamp-2" style="font-size:12px;color:var(--muted-foreground);">${highlightTextHtml(snippet, q)}</div>
+        ${q ? `<div class="line-clamp-2" style="font-size:12px;color:var(--muted-foreground);">${highlightTextHtml(snippet, q)}</div>` : ''}
       </button>`;
   }).join('');
 }

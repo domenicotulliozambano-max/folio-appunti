@@ -151,20 +151,31 @@
         <div class="list-header-top">
           <div class="list-title-wrap">
             <span id="active-view-dot" class="color-dot hidden"></span>
-            <h2 id="active-view-title" class="list-title truncate">Tutti gli Appunti</h2>
+            <h2 id="active-view-title" class="list-title truncate">Documenti</h2>
             <span id="active-view-count" class="count-pill tabular">0</span>
           </div>
-          <button type="button" onclick="toggleFilterPanel()" class="btn">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
-            <span>Filtri</span>
-            <span id="active-filter-indicator" class="color-dot hidden" style="width:7px;height:7px;background:var(--primary);"></span>
-          </button>
+          <div class="list-header-controls">
+            <div class="segmented segmented-sm" role="group" aria-label="Vista elenco">
+              <button id="view-compact-btn" type="button" onclick="setListViewMode('compact')" class="active" title="Elenco compatto dei documenti">Elenco</button>
+              <button id="view-cards-btn" type="button" onclick="setListViewMode('cards')" title="Vista a schede con anteprima">Schede</button>
+            </div>
+            <button type="button" onclick="toggleFilterPanel()" class="btn">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+              <span>Filtri</span>
+              <span id="active-filter-indicator" class="color-dot hidden" style="width:7px;height:7px;background:var(--primary);"></span>
+            </button>
+          </div>
         </div>
 
         <div class="search-wrap">
           <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input id="quick-search-input" type="search" placeholder="Filtra per testo, @REF, #tag, data..." oninput="onQuickSearch(this.value)" class="input search-input" />
+          <input id="quick-search-input" type="search" placeholder="Cerca titolo, testo, cartella o @REF..." oninput="onQuickSearch(this.value)" class="input search-input" />
           <button id="clear-search-btn" type="button" onclick="clearQuickSearch()" aria-label="Pulisci ricerca" class="search-clear-btn hidden">✕</button>
+        </div>
+
+        <div class="quick-filter-bar">
+          <div id="quick-type-pills" class="quick-pills-scroll"></div>
+          <button id="quick-sort-btn" type="button" onclick="toggleQuickSort()" class="btn btn-quick-sort" title="Cambia ordinamento elenco">Recenti</button>
         </div>
 
         <div id="filter-panel" class="filter-panel hidden">
@@ -380,7 +391,8 @@
     <div class="modal-card wide">
       <div class="modal-head" style="gap:10px;">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input id="recall-search-input" type="search" placeholder="Rintraccia per parola, @REF-001, #tag, cartella o mese..." oninput="renderRecallResults()" onkeydown="handleRecallKeydown(event)" style="flex:1;background:transparent;border:none;outline:none;font-size:15px;" />
+        <input id="recall-search-input" type="search" placeholder="Cerca nei documenti inseriti (titolo, testo, cartella, @REF)..." oninput="renderRecallResults()" onkeydown="handleRecallKeydown(event)" style="flex:1;background:transparent;border:none;outline:none;font-size:15px;" />
+        <button id="clear-recall-search-btn" type="button" onclick="clearRecallSearch()" aria-label="Pulisci ricerca" class="btn btn-ghost btn-icon hidden" style="width:28px;height:28px;">✕</button>
         <button id="save-query-btn" type="button" onclick="saveCurrentRecallQuery()" class="btn hidden" style="color:var(--primary);">Salva</button>
         <button type="button" onclick="closeRecallModal()" class="btn">Chiudi</button>
       </div>
